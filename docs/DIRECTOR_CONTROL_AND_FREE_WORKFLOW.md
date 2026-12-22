@@ -76,6 +76,7 @@ Studio의 **3D 모델링 — 실제 Blender 편집** 영역에 **촬영 감독**
 | Wan 2.2 영상 생성 | ComfyUI + Google Colab 노트북 | 모델/코드는 공개 경로. 무료 Colab GPU는 할당량·세션 제한 |
 | LTX-Video 로컬 생성 | 별도 로컬 GPU 환경 | 공개 가중치 기반. VRAM·모델 라이선스 조건 확인 필요 |
 | Gemini TTS | `GEMINI_API_KEY` 기반 API | 외부 API이며 무료 사용이 보장되지 않음 |
+| Piper 로컬 TTS | 설치한 Piper 실행 파일 + 사용자 음성 모델 | 오프라인 무료 실행 가능. 모델 다운로드/라이선스 확인 필요 |
 | 직접 녹음 | 친구/성우 음성 파일 가져오기 | API 비용 없음. 녹음 및 편집은 직접 수행 |
 
 **유료 기능을 무단 우회하거나 API 요금 제한을 회피하지 않습니다.** 대신 공식 무료 모델, 로컬 오픈소스 도구, 직접 녹음으로 대체합니다.
@@ -83,11 +84,29 @@ Studio의 **3D 모델링 — 실제 Blender 편집** 영역에 **촬영 감독**
 ### 현재 무료로 진행하는 방법
 
 1. 영상은 Blender 로컬 렌더 또는 저장소의 Wan 2.2 Colab 경로를 사용합니다.
-2. 음성은 Studio의 **친구 녹음 넣기**로 WAV/MP3/M4A 등을 가져옵니다.
-3. AI 음성 버튼은 Gemini API 키가 필요합니다. 키가 없거나 비용을 원하지 않으면 직접 녹음 경로를 사용합니다.
-4. 최종 합성은 FFmpeg로 수행합니다.
+2. 음성 엔진에서 **Piper 로컬 (무료·오프라인)**을 선택합니다.
+3. Piper 실행 파일과 한국어 음성 모델을 설치한 뒤 환경변수를 설정합니다.
+4. Piper 모델이 준비되지 않았다면 **친구 녹음 넣기**로 WAV/MP3/M4A 등을 가져옵니다.
+5. Gemini TTS는 선택 사항이며 API 키와 요금/사용량 조건을 확인한 뒤 사용합니다.
+6. 최종 합성은 FFmpeg로 수행합니다.
 
-현재 Studio에는 별도 로컬 TTS 엔진이 기본 포함되어 있지 않습니다. 따라서 Gemini TTS를 완전 무료 로컬 음성 합성으로 바꿨다고 오해하면 안 됩니다. 로컬 TTS를 추가하려면 한국어 음성 품질과 모델 라이선스를 확인한 뒤 별도 백엔드로 통합해야 합니다.
+### Piper 로컬 TTS 설치
+
+Piper는 별도 실행 파일과 음성 모델이 필요합니다. 앱에 모델 가중치를 포함하지 않으며 자동으로 다운로드하지 않습니다.
+
+1. Piper 설치 안내: https://github.com/OHF-Voice/piper1-gpl
+2. 한국어 음성 모델을 내려받고 해당 모델의 사용·배포·상업적 이용 조건을 확인합니다.
+3. Windows PowerShell에서 환경변수를 설정합니다.
+
+```powershell
+$env:PIPER_BIN = "C:\\tools\\piper\\piper.exe"
+$env:PIPER_MODEL = "C:\\tools\\piper\\ko_KR-model.onnx"
+python studio/app.py saseok_studio_project.json
+```
+
+4. Studio의 음성 엔진에서 **Piper 로컬 (무료·오프라인)**을 선택하고 **선택 대사 AI 생성**을 누릅니다.
+
+Piper는 외부 API 호출 없이 로컬에서 음성을 생성합니다. 다만 한국어 모델의 자연스러움, 감정 연기, 캐릭터별 음색 제어는 Gemini TTS와 다를 수 있습니다. Piper 모델의 라이선스는 Piper 코드 라이선스와 별개일 수 있으므로 모델별로 확인하세요.
 
 ## 6. 수동 Blender 편집 도움말
 
