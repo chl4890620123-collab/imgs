@@ -367,6 +367,32 @@ class StudioWindow(QMainWindow):
         self.director_temperature.setValue(6500)
         self.director_temperature.setSuffix(" K")
         director_form.addRow("색온도", self.director_temperature)
+        self.director_key_power = QDoubleSpinBox()
+        self.director_key_power.setRange(0, 100000)
+        self.director_key_power.setValue(950)
+        director_form.addRow("주광 세기", self.director_key_power)
+        self.director_fill_power = QDoubleSpinBox()
+        self.director_fill_power.setRange(0, 100000)
+        self.director_fill_power.setValue(320)
+        director_form.addRow("보조광 세기", self.director_fill_power)
+        self.director_rim_power = QDoubleSpinBox()
+        self.director_rim_power.setRange(0, 100000)
+        self.director_rim_power.setValue(500)
+        director_form.addRow("역광 세기", self.director_rim_power)
+        self.director_shadow_softness = QDoubleSpinBox()
+        self.director_shadow_softness.setRange(0.1, 100)
+        self.director_shadow_softness.setValue(5)
+        director_form.addRow("그림자 부드러움", self.director_shadow_softness)
+        self.director_dof = QCheckBox("피사계 심도 사용")
+        director_form.addRow("초점 효과", self.director_dof)
+        self.director_focus = QDoubleSpinBox()
+        self.director_focus.setRange(0.1, 1000)
+        self.director_focus.setValue(6)
+        director_form.addRow("초점 거리", self.director_focus)
+        self.director_fstop = QDoubleSpinBox()
+        self.director_fstop.setRange(0.1, 32)
+        self.director_fstop.setValue(2.8)
+        director_form.addRow("조리개(F-stop)", self.director_fstop)
         save_director = QPushButton("촬영 설정 저장 (씬 생성 전)")
         save_director.clicked.connect(self.save_director_settings)
         director_form.addRow(save_director)
@@ -549,6 +575,13 @@ class StudioWindow(QMainWindow):
                 "contrast": self.director_contrast.value() * look["contrast"],
                 "saturation": self.director_saturation.value() * look["saturation"],
                 "temperature": self.director_temperature.value(),
+                "key_light_energy": self.director_key_power.value(),
+                "fill_light_energy": self.director_fill_power.value(),
+                "rim_light_energy": self.director_rim_power.value(),
+                "shadow_softness": self.director_shadow_softness.value(),
+                "depth_of_field": self.director_dof.isChecked(),
+                "focus_distance": self.director_focus.value(),
+                "f_stop": self.director_fstop.value(),
             })
             if (scene_path.parent / "scene.blend").exists():
                 return QMessageBox.warning(
