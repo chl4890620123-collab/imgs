@@ -190,14 +190,94 @@ def create_scene(recipe, root, blend):
             look_at(obj, item["target"])
 
     camera = recipe["camera"]
+    director = camera.get("director", {})
     cam_data = bpy.data.cameras.new("Saseok camera")
     cam = bpy.data.objects.new("Saseok camera", cam_data)
     bpy.context.collection.objects.link(cam)
-    cam.location = vector3(camera.get("location", [6, -9, 6]))
-    cam_data.lens = float(camera.get("focal_length_mm", 38))
-    look_at(cam, camera.get("target", [0, 0, 1]))
+    target = Vector(vector3(camera.get("target", [0, 0, 1])))
+    base_location = Vector(vector3(camera.get("location", [6, -9, 6])))
+    angle = str(director.get("angle", "eye"))
+    if angle == "low":
+        base_location.z -= 1.1
+    elif angle == "high":
+        base_location.z += 2.0
+    cam.location = base_location
+    cam_data.lens = float(director.get("lens_mm", camera.get("focal_length_mm", 38)))
+    look_at(cam, target)
+    if angle == "dutch":
+        cam.rotation_euler.rotate_axis("Z", math.radians(8.0))
+    if bool(director.get("depth_of_field", False)):
+        cam_data.dof.use_dof = True
+        cam_data.dof.focus_distance = float(director.get("focus_distance", 6.0))
+        cam_data.dof.aperture_fstop = float(director.get("f_stop", 2.8))
     scene.camera = cam
-    keyframe_object(cam, camera)
+
+    # Optional repeatable camera move. Keyframes are local and require no AI API.
+    movement = str(director.get("movement", "static"))
+    frames = max(1, int(recipe["frames"]))
+    start = cam.location.copy()
+    end = start.copy()
+    direction = (target - start)
+    if direction.length > 1e-6:
+        direction.normalize()
+    if movement == "push_in":
+        end += direction * 1.25
+    elif movement == "pull_out":
+        end -= direction * 1.25
+    elif movement == "pan_left":
+        end.x -= 1.25
+    elif movement == "pan_right":
+        end.x += 1.25
+    elif movement == "tilt_up":
+        end.z += 0.8
+    elif movement == "tilt_down":
+        end.z -= 0.8
+    cam.location = start
+    cam.keyframe_insert(data_path="location", frame=1)
+    cam.location = end
+    cam.keyframe_insert(data_path="location", frame=frames)
+    for path in ("location",):
+        if cam.animation_data and cam.animation_data.action:
+            for curve in cam.animation_data.action.fcurves:
+                for key in curve.keyframe_points:
+                    key.interpolation = "BEZIER"
+
+    # Scene-level color management: all controls remain local and free.
+    view = scene.view_settings
+    try:
+        view.view_transform = "AgX"
+    except (TypeError, ValueError):
+        pass
+    try:
+        view.look = str(director.get("color_look_name", "AgX - Medium High Contrast"))
+    except (TypeError, ValueError):
+        pass
+    view.exposure = float(director.get("exposure", 0.0))
+    view.gamma = float(director.get("gamma", 1.0))
+    scene.display_settings.display_device = "sRGB"
+
+    # Saturation is applied in the compositor when available.
+    saturation = float(director.get("saturation", 1.0))
+    contrast = float(director.get("contrast", 1.0))
+    scene.use_nodes = True
+    nodes = scene.node_tree.nodes
+    links = scene.node_tree.links
+    nodes.clear()
+    render_layers = nodes.new("CompositorNodeRLayers")
+    color = nodes.new("CompositorNodeColorBalance")
+    color.correction_method = "LIFT_GAMMA_GAIN"
+    color.inputs["Fac"].default_value = 1.0
+    # Contrast and saturation are separate nodes to keep the sliders predictable.
+    hue = nodes.new("CompositorNodeHueSat")
+    hue.inputs["Saturation"].default_value = saturation
+    bright = nodes.new("CompositorNodeBrightContrast")
+    bright.inputs["Bright"].default_value = 0.0
+    bright.inputs["Contrast"].default_value = (contrast - 1.0) * 100.0
+    composite = nodes.new("CompositorNodeComposite")
+    links.new(render_layers.outputs["Image"], color.inputs["Image"])
+    links.new(color.outputs["Image"], hue.inputs["Image"])
+    links.new(hue.outputs["Image"], bright.inputs["Image"])
+    links.new(bright.outputs["Image"], composite.inputs["Image"])
     scene.frame_set(1)
 
     # Pack available images/textures into the Blender project when possible.
