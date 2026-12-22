@@ -27,6 +27,7 @@ from quality_review import regeneration_plan
 from shortform.quality import QUALITY_PRESETS
 from shortform.quality_pipeline import analyze_quality_shortform, run_quality_shortform_pipeline
 from shortform.transcription import faster_whisper_available
+from director_settings import apply_director_settings, default_director_settings, SHOT_SIZES, ANGLES, MOVEMENTS, COLOR_LOOKS
 from blender_3d import (
     blender_executable, init_workspace, add_model_asset, open_native_scene,
     attach_start_frame, workspace as blender_workspace,
@@ -89,9 +90,14 @@ class StudioWindow(QMainWindow):
         self.mode.addItems(["ai", "external", "muted"])
         form.addRow("기본 음성 소스", self.mode)
 
+        self.tts_provider = QComboBox()
+        self.tts_provider.addItem("Gemini API (유료/사용량 제한 확인)", "gemini")
+        self.tts_provider.addItem("Piper 로컬 (무료·오프라인)", "piper")
+        form.addRow("음성 엔진", self.tts_provider)
+
         self.model = QComboBox()
         self.model.addItems(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"])
-        form.addRow("Gemini TTS", self.model)
+        form.addRow("Gemini TTS 모델", self.model)
 
         self.voice = QLineEdit()
         form.addRow("Voice 이름", self.voice)
@@ -317,6 +323,92 @@ class StudioWindow(QMainWindow):
         self.model_status = QLabel("GLB/FBX/OBJ 모델 불러오기 · 변형/재질/리깅/애니메이션 자유 편집")
         self.model_status.setWordWrap(True)
         model_layout.addWidget(self.model_status)
+
+        director_box = QGroupBox("촬영 감독 — 카메라 · 조명 · 색채 · 명암 (무료 로컬)")
+        director_form = QFormLayout(director_box)
+        self.director_shot_size = QComboBox()
+        for key, item in SHOT_SIZES.items():
+            self.director_shot_size.addItem(item["label"], key)
+        director_form.addRow("샷 크기", self.director_shot_size)
+        self.director_angle = QComboBox()
+        for key, item in ANGLES.items():
+            self.director_angle.addItem(item["label"], key)
+        director_form.addRow("카메라 앵글", self.director_angle)
+        self.director_movement = QComboBox()
+        for key, label in MOVEMENTS.items():
+            self.director_movement.addItem(label, key)
+        director_form.addRow("카메라 움직임", self.director_movement)
+        self.director_lens = QDoubleSpinBox()
+        self.director_lens.setRange(10, 200)
+        self.director_lens.setValue(35)
+        self.director_lens.setSuffix(" mm")
+        director_form.addRow("렌즈 초점거리", self.director_lens)
+        self.director_look = QComboBox()
+        for key, item in COLOR_LOOKS.items():
+            self.director_look.addItem(item["label"], key)
+        director_form.addRow("색감 프리셋", self.director_look)
+        self.director_exposure = QDoubleSpinBox()
+        self.director_exposure.setRange(-5, 5)
+        self.director_exposure.setSingleStep(0.1)
+        director_form.addRow("노출(EV)", self.director_exposure)
+        self.director_gamma = QDoubleSpinBox()
+        self.director_gamma.setRange(0.1, 3)
+        self.director_gamma.setSingleStep(0.05)
+        self.director_gamma.setValue(1.0)
+        director_form.addRow("감마", self.director_gamma)
+        self.director_contrast = QDoubleSpinBox()
+        self.director_contrast.setRange(0, 2)
+        self.director_contrast.setSingleStep(0.05)
+        self.director_contrast.setValue(1.0)
+        director_form.addRow("명암 대비", self.director_contrast)
+        self.director_saturation = QDoubleSpinBox()
+        self.director_saturation.setRange(0, 2)
+        self.director_saturation.setSingleStep(0.05)
+        self.director_saturation.setValue(1.0)
+        director_form.addRow("채도", self.director_saturation)
+        self.director_temperature = QSpinBox()
+        self.director_temperature.setRange(2000, 12000)
+        self.director_temperature.setSingleStep(100)
+        self.director_temperature.setValue(6500)
+        self.director_temperature.setSuffix(" K")
+        director_form.addRow("색온도", self.director_temperature)
+        self.director_key_power = QDoubleSpinBox()
+        self.director_key_power.setRange(0, 100000)
+        self.director_key_power.setValue(950)
+        director_form.addRow("주광 세기", self.director_key_power)
+        self.director_fill_power = QDoubleSpinBox()
+        self.director_fill_power.setRange(0, 100000)
+        self.director_fill_power.setValue(320)
+        director_form.addRow("보조광 세기", self.director_fill_power)
+        self.director_rim_power = QDoubleSpinBox()
+        self.director_rim_power.setRange(0, 100000)
+        self.director_rim_power.setValue(500)
+        director_form.addRow("역광 세기", self.director_rim_power)
+        self.director_shadow_softness = QDoubleSpinBox()
+        self.director_shadow_softness.setRange(0.1, 100)
+        self.director_shadow_softness.setValue(5)
+        director_form.addRow("그림자 부드러움", self.director_shadow_softness)
+        self.director_dof = QCheckBox("피사계 심도 사용")
+        director_form.addRow("초점 효과", self.director_dof)
+        self.director_focus = QDoubleSpinBox()
+        self.director_focus.setRange(0.1, 1000)
+        self.director_focus.setValue(6)
+        director_form.addRow("초점 거리", self.director_focus)
+        self.director_fstop = QDoubleSpinBox()
+        self.director_fstop.setRange(0.1, 32)
+        self.director_fstop.setValue(2.8)
+        director_form.addRow("조리개(F-stop)", self.director_fstop)
+        save_director = QPushButton("촬영 설정 저장 (씬 생성 전)")
+        save_director.clicked.connect(self.save_director_settings)
+        director_form.addRow(save_director)
+        director_note = QLabel(
+            "저장된 설정은 scene.json에 기록됩니다. 새 Blender 씬을 만들 때 적용되며, "
+            "이미 .blend가 있으면 기존 씬을 덮어쓰지 않습니다."
+        )
+        director_note.setWordWrap(True)
+        director_form.addRow(director_note)
+        model_layout.addWidget(director_box)
+
         model_import_row = QHBoxLayout()
         for label, method in [
             ("3D 모델 가져오기", self.import_3d_model),
@@ -468,6 +560,45 @@ class StudioWindow(QMainWindow):
             "--shot", shot.id,
         ] + list(extra or [])
         proc.start(sys.executable, cmd)
+
+    def save_director_settings(self):
+        shot = self._current_shot()
+        if shot is None:
+            return QMessageBox.information(self, "촬영 감독", "컷을 먼저 선택하세요.")
+        try:
+            scene_path = init_workspace(self.project_path, shot.id)
+            look = COLOR_LOOKS[str(self.director_look.currentData())]
+            settings = default_director_settings()
+            settings.update({
+                "shot_size": str(self.director_shot_size.currentData()),
+                "angle": str(self.director_angle.currentData()),
+                "movement": str(self.director_movement.currentData()),
+                "lens_mm": self.director_lens.value(),
+                "color_look": str(self.director_look.currentData()),
+                "exposure": self.director_exposure.value(),
+                "gamma": self.director_gamma.value(),
+                "contrast": self.director_contrast.value() * look["contrast"],
+                "saturation": self.director_saturation.value() * look["saturation"],
+                "temperature": self.director_temperature.value(),
+                "key_light_energy": self.director_key_power.value(),
+                "fill_light_energy": self.director_fill_power.value(),
+                "rim_light_energy": self.director_rim_power.value(),
+                "shadow_softness": self.director_shadow_softness.value(),
+                "depth_of_field": self.director_dof.isChecked(),
+                "focus_distance": self.director_focus.value(),
+                "f_stop": self.director_fstop.value(),
+            })
+            if (scene_path.parent / "scene.blend").exists():
+                return QMessageBox.warning(
+                    self, "기존 Blender 씬",
+                    "이미 .blend 파일이 있습니다. 기존 작업을 보호하기 위해 자동 덮어쓰지 않습니다. "
+                    "Blender에서 직접 수정하거나 새 컷에서 설정을 적용하세요."
+                )
+            apply_director_settings(scene_path, settings)
+            self.model_status.setText(f"촬영 설정 저장됨: {scene_path}")
+            QMessageBox.information(self, "촬영 설정", "카메라·색채 설정을 저장했습니다. 이제 '선택 컷 3D 씬 만들기'를 실행하세요.")
+        except Exception as exc:
+            QMessageBox.critical(self, "촬영 설정 저장 실패", str(exc))
 
     def create_3d_scene(self):
         shot = self._current_shot()
@@ -720,7 +851,11 @@ class StudioWindow(QMainWindow):
         p = self.project.profile(line.character)
         out = self.project_dir / (line.ai_audio or f"media/audio/ai/{line.character}/{line.id}.wav")
         try:
-            GeminiTTS().generate(line, p, out)
+            provider = str(self.tts_provider.currentData() or "gemini")
+            if provider == "piper":
+                PiperTTS().generate(line, p, out)
+            else:
+                GeminiTTS().generate(line, p, out)
         except Exception as e:
             return QMessageBox.critical(self, "TTS 실패", str(e))
         line.ai_audio = str(out.relative_to(self.project_dir)).replace("\\", "/")

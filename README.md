@@ -7,6 +7,7 @@
 - **Windows 빠른 실행:** `START_SASEOK_STUDIO_3D.bat` (Python 3.11+, Blender, FFmpeg 설치 필요)
 - **macOS/Linux:** `bash start_saseok_studio_3d.sh`
 - **자세한 설치·사용법:** [3D 모델링 안내](docs/BLENDER_3D_WORKSPACE.md)
+- **촬영 감독·무료 제작 안내:** [카메라 구도·조명·색채·명암 및 무료 워크플로](docs/DIRECTOR_CONTROL_AND_FREE_WORKFLOW.md)
 - **GitHub Actions:** 자동검증된 시연용 `.blend` · PNG · MP4 아티팩트 다운로드 가능
 
 기존 Wan 2.2 / Colab AI 영상 생성 기능과는 **별도로 동작하는 실제 로컬 3D 렌더 기능**입니다. 3D 캐릭터 메시를 자연어만으로 자동 생성하는 기능은 아닙니다.
