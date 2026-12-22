@@ -134,6 +134,20 @@ def create_object(spec, root):
     return target
 
 
+def kelvin_rgb(kelvin):
+    """Approximate black-body color as linear RGB for Blender light colors."""
+    temp = max(1000.0, min(40000.0, float(kelvin))) / 100.0
+    if temp <= 66:
+        red = 255.0
+        green = 99.4708025861 * math.log(temp) - 161.1195681661
+        blue = 0.0 if temp <= 19 else 138.5177312231 * math.log(temp - 10) - 305.0447927307
+    else:
+        red = 329.698727446 * ((temp - 60) ** -0.1332047592)
+        green = 288.1221695283 * ((temp - 60) ** -0.0755148492)
+        blue = 255.0
+    return tuple(max(0.0, min(1.0, channel / 255.0)) for channel in (red, green, blue))
+
+
 def create_scene(recipe, root, blend):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -180,6 +194,10 @@ def create_scene(recipe, root, blend):
             raise ValueError("Unsupported light type")
         light = bpy.data.lights.new(str(item.get("name", "Light")), type=kind)
         light.energy = float(item.get("energy", 1000))
+        if isinstance(item.get("color"), (list, tuple)) and len(item["color"]) >= 3:
+            light.color = tuple(float(x) for x in item["color"][:3])
+        else:
+            light.color = kelvin_rgb(recipe.get("camera", {}).get("director", {}).get("temperature", 6500))
         if kind == "AREA":
             light.shape = "DISK"
             light.size = float(item.get("size", 5))
@@ -196,6 +214,9 @@ def create_scene(recipe, root, blend):
     bpy.context.collection.objects.link(cam)
     target = Vector(vector3(camera.get("target", [0, 0, 1])))
     base_location = Vector(vector3(camera.get("location", [6, -9, 6])))
+    shot_size = str(director.get("shot_size", "medium"))
+    distance_factor = {"wide": 1.35, "medium": 1.0, "close": 0.72, "portrait": 0.58}.get(shot_size, 1.0)
+    base_location = target + (base_location - target) * distance_factor
     angle = str(director.get("angle", "eye"))
     if angle == "low":
         base_location.z -= 1.1
@@ -249,7 +270,14 @@ def create_scene(recipe, root, blend):
     except (TypeError, ValueError):
         pass
     try:
-        view.look = str(director.get("color_look_name", "AgX - Medium High Contrast"))
+        look_names = {
+            "neutral": "AgX - Medium High Contrast",
+            "film_noir": "AgX - Medium High Contrast",
+            "teal_orange": "AgX - Medium High Contrast",
+            "warm": "AgX - Medium High Contrast",
+            "cold": "AgX - Medium High Contrast",
+        }
+        view.look = look_names.get(str(director.get("color_look", "neutral")), "AgX - Medium High Contrast")
     except (TypeError, ValueError):
         pass
     view.exposure = float(director.get("exposure", 0.0))
