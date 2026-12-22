@@ -226,7 +226,7 @@ def create_scene(recipe, root, blend):
     cam_data.lens = float(director.get("lens_mm", camera.get("focal_length_mm", 38)))
     look_at(cam, target)
     if angle == "dutch":
-        cam.rotation_euler.rotate_axis("Z", math.radians(8.0))
+        cam.rotation_euler.z += math.radians(8.0)
     if bool(director.get("depth_of_field", False)):
         cam_data.dof.use_dof = True
         cam_data.dof.focus_distance = float(director.get("focus_distance", 6.0))
@@ -255,13 +255,24 @@ def create_scene(recipe, root, blend):
         end.z -= 0.8
     cam.location = start
     cam.keyframe_insert(data_path="location", frame=1)
-    cam.location = end
-    cam.keyframe_insert(data_path="location", frame=frames)
-    for path in ("location",):
-        if cam.animation_data and cam.animation_data.action:
-            for curve in cam.animation_data.action.fcurves:
-                for key in curve.keyframe_points:
-                    key.interpolation = "BEZIER"
+    if movement in ("pan_left", "pan_right", "tilt_up", "tilt_down"):
+        start_rotation = cam.rotation_euler.copy()
+        end_rotation = start_rotation.copy()
+        if movement == "pan_left":
+            end_rotation.z += math.radians(8)
+        elif movement == "pan_right":
+            end_rotation.z -= math.radians(8)
+        elif movement == "tilt_up":
+            end_rotation.x += math.radians(6)
+        elif movement == "tilt_down":
+            end_rotation.x -= math.radians(6)
+        cam.rotation_euler = start_rotation
+        cam.keyframe_insert(data_path="rotation_euler", frame=1)
+        cam.rotation_euler = end_rotation
+        cam.keyframe_insert(data_path="rotation_euler", frame=frames)
+    else:
+        cam.location = end
+        cam.keyframe_insert(data_path="location", frame=frames)
 
     # Scene-level color management: all controls remain local and free.
     view = scene.view_settings
