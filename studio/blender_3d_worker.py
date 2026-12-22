@@ -314,7 +314,7 @@ def create_scene(recipe, root, blend):
         color.gain = (1.08, 1.02, 0.94, 1.0)
     elif look_key == "warm":
         color.lift = (1.02, 0.99, 0.94, 1.0)
-        color.gamma = (1.04, 1.00, 0.94)
+        color.gamma = (1.04, 1.00, 0.94, 1.0)
         color.gain = (1.08, 1.03, 0.96, 1.0)
     elif look_key == "cold":
         color.lift = (0.94, 1.00, 1.08, 1.0)
