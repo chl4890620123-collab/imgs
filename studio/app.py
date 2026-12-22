@@ -90,9 +90,14 @@ class StudioWindow(QMainWindow):
         self.mode.addItems(["ai", "external", "muted"])
         form.addRow("기본 음성 소스", self.mode)
 
+        self.tts_provider = QComboBox()
+        self.tts_provider.addItem("Gemini API (유료/사용량 제한 확인)", "gemini")
+        self.tts_provider.addItem("Piper 로컬 (무료·오프라인)", "piper")
+        form.addRow("음성 엔진", self.tts_provider)
+
         self.model = QComboBox()
         self.model.addItems(["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"])
-        form.addRow("Gemini TTS", self.model)
+        form.addRow("Gemini TTS 모델", self.model)
 
         self.voice = QLineEdit()
         form.addRow("Voice 이름", self.voice)
@@ -846,7 +851,11 @@ class StudioWindow(QMainWindow):
         p = self.project.profile(line.character)
         out = self.project_dir / (line.ai_audio or f"media/audio/ai/{line.character}/{line.id}.wav")
         try:
-            GeminiTTS().generate(line, p, out)
+            provider = str(self.tts_provider.currentData() or "gemini")
+            if provider == "piper":
+                PiperTTS().generate(line, p, out)
+            else:
+                GeminiTTS().generate(line, p, out)
         except Exception as e:
             return QMessageBox.critical(self, "TTS 실패", str(e))
         line.ai_audio = str(out.relative_to(self.project_dir)).replace("\\", "/")
