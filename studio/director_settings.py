@@ -84,6 +84,8 @@ def apply_director_settings(recipe_path: str | Path, settings: dict) -> dict:
     camera = recipe.setdefault("camera", {})
     camera["director"] = values
     camera["focal_length_mm"] = values["lens_mm"]
+    values["color_look_name"] = COLOR_LOOKS[values["color_look"]]["look"]
+    camera["director"] = values
     lights = recipe.setdefault("lights", [])
     for light in lights:
         name = str(light.get("name", "")).lower()
