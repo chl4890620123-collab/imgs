@@ -295,6 +295,20 @@ def create_scene(recipe, root, blend):
     color = nodes.new("CompositorNodeColorBalance")
     color.correction_method = "LIFT_GAMMA_GAIN"
     color.inputs["Fac"].default_value = 1.0
+    look_key = str(director.get("color_look", "neutral"))
+    # Subtle split-toning presets; neutral controls remain editable in Blender.
+    if look_key == "teal_orange":
+        color.lift = (0.94, 1.00, 1.07)
+        color.gamma = (1.04, 1.00, 0.96)
+        color.gain = (1.08, 1.02, 0.94)
+    elif look_key == "warm":
+        color.lift = (1.02, 0.99, 0.94)
+        color.gamma = (1.04, 1.00, 0.94)
+        color.gain = (1.08, 1.03, 0.96)
+    elif look_key == "cold":
+        color.lift = (0.94, 1.00, 1.08)
+        color.gamma = (0.98, 1.00, 1.05)
+        color.gain = (0.96, 1.00, 1.08)
     # Contrast and saturation are separate nodes to keep the sliders predictable.
     hue = nodes.new("CompositorNodeHueSat")
     hue.inputs["Saturation"].default_value = saturation
